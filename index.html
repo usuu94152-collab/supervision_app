@@ -224,6 +224,7 @@ function autoAssign(y, m, userExcl, startIdx) {
 // ═══════════════════════════════════════════════════════
 //  GAS API 호출
 // ═══════════════════════════════════════════════════════
+// GAS는 CORS 문제로 POST 불가 → 모든 요청을 GET으로 처리
 async function gasGet(action, params) {
   params = params || {};
   const url = new URL(GAS_URL);
@@ -233,12 +234,16 @@ async function gasGet(action, params) {
   return res.json();
 }
 
-async function gasPost(body) {
-  const res = await fetch(GAS_URL, {
-    method: 'POST',
-    headers: {'Content-Type':'application/json'},
-    body: JSON.stringify(body)
+// saveSchedule, swapByDate 등 쓰기 작업도 GET으로 전달
+async function gasGetWrite(action, params) {
+  params = params || {};
+  const url = new URL(GAS_URL);
+  url.searchParams.set('action', action);
+  Object.keys(params).forEach(function(k){
+    const v = params[k];
+    url.searchParams.set(k, typeof v === 'object' ? JSON.stringify(v) : String(v));
   });
+  const res = await fetch(url.toString());
   return res.json();
 }
 
@@ -275,7 +280,7 @@ const svc = {
       store.logs.unshift({time:nowStr(),type:'월배정',target:y+'-'+String(m).padStart(2,'0'),prev:'',next:'배정완료',user:user,reason:'달력 배정 저장'});
       return;
     }
-    try { await gasPost({action:'saveSchedule', rows:rows, year:y, month:m, user:user}); }
+    try { await gasGetWrite('saveSchedule', {rows:rows, year:y, month:m, user:user}); }
     catch(e) { toast('저장 실패: '+e.message, true); }
   },
 
@@ -292,7 +297,7 @@ const svc = {
       store.logs.unshift({time:nowStr(),type:'교체',target:dsA+'↔'+dsB,prev:tA+'/'+tB,next:tB+'/'+tA,user:user,reason:reason});
       return {ok:true};
     }
-    try { return await gasPost({action:'swapByDate', dateA:dsA, dateB:dsB, reason:reason, user:user}); }
+    try { return await gasGetWrite('swapByDate', {dateA:dsA, dateB:dsB, reason:reason, user:user}); }
     catch(e) { return {ok:false, msg:'교체 실패: '+e.message}; }
   },
 
