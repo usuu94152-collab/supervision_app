@@ -278,10 +278,13 @@ const svc = {
       store.schedule = store.schedule.filter(function(r){ return !(r.year===y && r.month===m); });
       store.schedule.push.apply(store.schedule, rows);
       store.logs.unshift({time:nowStr(),type:'월배정',target:y+'-'+String(m).padStart(2,'0'),prev:'',next:'배정완료',user:user,reason:'달력 배정 저장'});
-      return;
+      return {ok:true};
     }
-    try { await gasGetWrite('saveSchedule', {rows:rows, year:y, month:m, user:user}); }
-    catch(e) { toast('저장 실패: '+e.message, true); }
+    try {
+      const res = await gasGetWrite('saveSchedule', {rows:rows, year:y, month:m, user:user});
+      return (res && res.ok===false) ? res : {ok:true};
+    }
+    catch(e) { return {ok:false, msg:'저장 실패: '+e.message}; }
   },
 
   async swapByDate(dsA, dsB, reason, user) {
@@ -351,7 +354,7 @@ function toast(msg, err) {
 function showModal(html, onOk, onCancel) {
   const root = document.getElementById('modalRoot');
   root.innerHTML = '<div class="modal-overlay" id="ov">'+html+'</div>';
-  root.querySelector('#mOk')    && root.querySelector('#mOk').addEventListener('click',    function(){ root.innerHTML=''; if(onOk) onOk(); });
+  root.querySelector('#mOk')    && root.querySelector('#mOk').addEventListener('click',    function(){ if(onOk) onOk(); root.innerHTML=''; });
   root.querySelector('#mCancel')&& root.querySelector('#mCancel').addEventListener('click', function(){ root.innerHTML=''; if(onCancel) onCancel(); });
   const ov = root.querySelector('#ov');
   if(ov) ov.addEventListener('click', function(e){ if(e.target.id==='ov'){ root.innerHTML=''; if(onCancel) onCancel(); } });
@@ -626,7 +629,8 @@ async function P2() {
   // 저장
   document.getElementById('btnSave').addEventListener('click', async function(){
     if (!s.rows.length) return;
-    await svc.saveSchedule(s.rows, s.y, s.m, getUser());
+    const res = await svc.saveSchedule(s.rows, s.y, s.m, getUser());
+    if (res && res.ok===false) { toast((res.msg)||'저장에 실패했습니다.', true); return; }
     toast(s.y+'년 '+s.m+'월 감독표가 저장되었습니다.');
   });
 
